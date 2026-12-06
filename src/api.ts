@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { AppDeps } from './app.js';
-import type { ApprovalRequest } from './store.js';
+import { SupersedeError, type ApprovalRequest } from './store.js';
 
 const MAX_TEXT = 100_000;
 
@@ -45,14 +45,20 @@ export function apiRoutes({ store, config, notify }: AppDeps) {
     if (bad) {
       return c.json({ error: 'need recipient and body (strings), optional subject, expires_in seconds (1..2592000), supersedes id' }, 400);
     }
-    const r = store.create({
-      workflow: c.get('workflow'),
-      recipient: recipient as string,
-      subject: subject as string,
-      body: body as string,
-      expiresInSeconds: expires_in as number,
-      supersedes: supersedes as string | undefined,
-    });
+    let r: ApprovalRequest;
+    try {
+      r = store.create({
+        workflow: c.get('workflow'),
+        recipient: recipient as string,
+        subject: subject as string,
+        body: body as string,
+        expiresInSeconds: expires_in as number,
+        supersedes: supersedes as string | undefined,
+      });
+    } catch (err) {
+      if (err instanceof SupersedeError) return c.json({ error: err.message }, 409);
+      throw err;
+    }
     notify(r).catch(err => console.error('notify failed:', err));
     return c.json(toJson(r), 201);
   });

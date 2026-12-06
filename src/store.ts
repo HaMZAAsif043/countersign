@@ -35,7 +35,9 @@ export class ConflictError extends Error {
   }
 }
 
-export type Store = ReturnType<typeof createStore>;
+export class SupersedeError extends Error {}
+
+export type Store =ReturnType<typeof createStore>;
 
 const COLS = `id, workflow, recipient, subject, body, content_hash AS contentHash, status,
   created_at AS createdAt, expires_at AS expiresAt, decided_by AS decidedBy,
@@ -75,9 +77,18 @@ export function createStore(path: string, now: () => Date = () => new Date()) {
   function create(input: CreateInput): ApprovalRequest {
     const t = now();
     const id = randomUUID();
+    expireOverdue();
+    db.exec('BEGIN');
+    try {
     if (input.supersedes) {
-      db.prepare(`UPDATE requests SET status = 'superseded' WHERE id = ? AND workflow = ? AND status = 'pending'`)
+      const res = db.prepare(`UPDATE requests SET status = 'superseded' WHERE id = ? AND workflow = ? AND status = 'pending'`)
         .run(input.supersedes, input.workflow);
+      if (Number(res.changes) !== 1) {
+        const old = get(input.supersedes);
+        throw new SupersedeError(old && old.workflow === input.workflow
+          ? `Request ${input.supersedes} is no longer pending (${old.status})`
+          : `No pending request ${input.supersedes} for this workflow`);
+      }
     }
     db.prepare(`INSERT INTO requests (id, workflow, recipient, subject, body, content_hash, status,
       created_at, expires_at, supersedes, seq) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`).run(
@@ -85,6 +96,11 @@ export function createStore(path: string, now: () => Date = () => new Date()) {
       t.toISOString(), new Date(t.getTime() + input.expiresInSeconds * 1000).toISOString(),
       input.supersedes ?? null, ++seq,
     );
+    db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
     return get(id)!;
   }
 

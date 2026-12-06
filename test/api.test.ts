@@ -49,3 +49,21 @@ describe('workflow API', () => {
     expect(res.status).toBe(201);
   });
 });
+
+describe('supersede validation', () => {
+  it('refuses to supersede another workflow\'s, unknown, or decided request', async () => {
+    const { app, store } = setup();
+    const theirs = store.create({ workflow: 'billing', recipient: 'a@x', subject: '', body: 'b', expiresInSeconds: 600 });
+    const mine = store.create({ workflow: 'support', recipient: 'a@x', subject: '', body: 'b', expiresInSeconds: 600 });
+    store.decide(mine.id, 'approved', 'Sara');
+    for (const supersedes of [theirs.id, 'no-such-id', mine.id]) {
+      const res = await app.request('/api/requests', {
+        method: 'POST', headers: auth('wf-support'),
+        body: JSON.stringify({ recipient: 'a@x', body: 'edited', supersedes }),
+      });
+      expect(res.status).toBe(409);
+    }
+    expect(store.get(theirs.id)?.status).toBe('pending');
+    expect(store.list({ status: 'pending' })).toHaveLength(1);
+  });
+});

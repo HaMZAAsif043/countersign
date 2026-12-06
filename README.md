@@ -49,7 +49,9 @@ assertApproved(decision, draft); // throws unless this exact draft was approved
 await sendEmail(draft);
 ```
 
-Edited the draft after a rejection? Pass `supersedes: decision.id` so the old request is closed and the reviewer sees the new one.
+Edited the draft while it is still pending? Pass `supersedes: <old id>` so the old request is closed and the reviewer sees the new one (only pending requests of the same workflow can be superseded; otherwise 409).
+
+Agent restarted while waiting? `waitForDecision({ baseUrl, token, id })` resumes by id. Polling rides out network blips and 5xx errors for up to 10 minutes.
 
 ## Configuration
 

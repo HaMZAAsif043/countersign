@@ -72,3 +72,11 @@ describe('reviewer inbox', () => {
     expect((await app.request('/r/nope', { headers: cookie })).status).toBe(404);
   });
 });
+
+describe('inbox hardening', () => {
+  it('forbids framing of inbox pages', async () => {
+    const { app, r } = make();
+    const res = await app.request(`/r/${r.id}`, { headers: cookie });
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
+  });
+});

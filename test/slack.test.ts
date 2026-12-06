@@ -32,3 +32,19 @@ describe('slack notifier', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 });
+
+describe('slack escaping', () => {
+  it('escapes Slack control characters and truncates the recipient', async () => {
+    const evil = createStore(':memory:').create({
+      workflow: 'support', recipient: 'x <!channel> <https://evil.example|Open> & ' + 'a'.repeat(500),
+      subject: '', body: 'Hi', expiresInSeconds: 60,
+    });
+    const fetchFn = vi.fn(async () => new Response('ok', { status: 200 }));
+    await makeSlackNotifier('https://hooks.slack.test/x', 'http://h', fetchFn)(evil);
+    const text: string = JSON.parse((fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).text;
+    expect(text).not.toContain('<!channel>');
+    expect(text).toContain('&lt;!channel&gt;');
+    expect(text).toContain('&amp;');
+    expect(text.split('\n')[0].length).toBeLessThan(300);
+  });
+});

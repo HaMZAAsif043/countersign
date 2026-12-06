@@ -47,6 +47,12 @@ function listItem(r: ApprovalRequest) {
 export function inboxRoutes({ store, config }: AppDeps) {
   const inbox = new Hono<{ Variables: { reviewer: string } }>();
 
+  inbox.use('*', async (c, next) => {
+    await next();
+    c.header('X-Frame-Options', 'DENY');
+    c.header('Content-Security-Policy', "frame-ancestors 'none'");
+  });
+
   inbox.get('/login', c => {
     const token = c.req.query('token') ?? '';
     if (!config.reviewerTokens.has(token)) return c.html(page('Not signed in', '<h1>That login link is not valid.</h1>'), 401);

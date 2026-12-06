@@ -51,3 +51,30 @@ describe('client', () => {
     await expect(requestApproval({ baseUrl, token: 'nope', draft, pollMs: 20 })).rejects.toThrow(/401/);
   });
 });
+
+describe('client resilience', () => {
+  it('keeps waiting through network errors and 5xx while polling', async () => {
+    decideWhenCreated('approved');
+    let polls = 0;
+    const flaky = async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') {
+        polls++;
+        if (polls === 1) throw new TypeError('fetch failed');
+        if (polls === 2) return new Response('bad gateway', { status: 502 });
+      }
+      return fetch(url, init);
+    };
+    const d = await requestApproval({ baseUrl, token: 'wf-support', draft, pollMs: 20, fetchFn: flaky });
+    expect(d.approved).toBe(true);
+    expect(polls).toBeGreaterThan(2);
+  });
+
+  it('can resume waiting on an existing request by id', async () => {
+    const { waitForDecision } = await import('../src/client.js');
+    const r = ctx.store.create({ workflow: 'support', ...draft, expiresInSeconds: 600 });
+    setTimeout(() => ctx.store.decide(r.id, 'approved', 'Sara'), 30);
+    const d = await waitForDecision({ baseUrl, token: 'wf-support', id: r.id, pollMs: 20 });
+    expect(d.approved).toBe(true);
+    expect(d.id).toBe(r.id);
+  });
+});
