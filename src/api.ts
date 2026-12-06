@@ -1,0 +1,67 @@
+import { Hono } from 'hono';
+import type { AppDeps } from './app.js';
+import type { ApprovalRequest } from './store.js';
+
+const MAX_TEXT = 100_000;
+
+function toJson(r: ApprovalRequest) {
+  return {
+    id: r.id,
+    workflow: r.workflow,
+    status: r.status,
+    content_hash: r.contentHash,
+    created_at: r.createdAt,
+    expires_at: r.expiresAt,
+    decided_by: r.decidedBy,
+    decided_at: r.decidedAt,
+    reason: r.reason,
+    supersedes: r.supersedes,
+  };
+}
+
+export function apiRoutes({ store, config, notify }: AppDeps) {
+  const api = new Hono<{ Variables: { workflow: string } }>();
+
+  api.use('*', async (c, next) => {
+    const h = c.req.header('Authorization') ?? '';
+    const token = h.startsWith('Bearer ') ? h.slice(7) : '';
+    const workflow = config.workflowTokens.get(token);
+    if (!workflow) return c.json({ error: 'unauthorized' }, 401);
+    c.set('workflow', workflow);
+    await next();
+  });
+
+  api.post('/requests', async c => {
+    let input: Record<string, unknown>;
+    try { input = await c.req.json(); } catch { return c.json({ error: 'body must be JSON' }, 400); }
+    const { recipient, subject = '', body, expires_in = 3600, supersedes } = input;
+    const bad =
+      typeof recipient !== 'string' || !recipient.trim() ||
+      typeof body !== 'string' || !body.trim() ||
+      typeof subject !== 'string' ||
+      [recipient, subject, body].some(v => typeof v === 'string' && v.length > MAX_TEXT) ||
+      typeof expires_in !== 'number' || !(expires_in > 0) || expires_in > 30 * 24 * 3600 ||
+      (supersedes !== undefined && typeof supersedes !== 'string');
+    if (bad) {
+      return c.json({ error: 'need recipient and body (strings), optional subject, expires_in seconds (1..2592000), supersedes id' }, 400);
+    }
+    const r = store.create({
+      workflow: c.get('workflow'),
+      recipient: recipient as string,
+      subject: subject as string,
+      body: body as string,
+      expiresInSeconds: expires_in as number,
+      supersedes: supersedes as string | undefined,
+    });
+    notify(r).catch(err => console.error('notify failed:', err));
+    return c.json(toJson(r), 201);
+  });
+
+  api.get('/requests/:id', c => {
+    const r = store.get(c.req.param('id'));
+    if (!r || r.workflow !== c.get('workflow')) return c.json({ error: 'not found' }, 404);
+    return c.json(toJson(r));
+  });
+
+  return api;
+}
