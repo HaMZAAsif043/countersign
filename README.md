@@ -14,7 +14,11 @@ unchanged draft that was approved.
 - **Who and when are recorded** for every decision. Requests nobody answers **expire automatically**.
 
 **Countersign records decisions. Your workflow enforces them.** It does not intercept or block outgoing
-email or API calls. Call `consumeApproval()` right before you send: it checks the exact draft and spends the approval, so one approval allows exactly one send (a retry or a crash-and-rerun can't send twice). If you skip that call, nothing stops the send.
+email or API calls. Call `consumeApproval()` right before you send: it checks the exact draft and spends the approval.
+An approval is a **single-use authorization**: it can be spent once, so a retry or a crash-and-rerun can't use it to send twice.
+Spending it and sending are separate steps. If your workflow crashes after `consumeApproval()` but before the send, the approval is
+used up and nothing went out: request a new approval. Countersign doesn't guarantee delivery; your sending code owns that.
+If you skip `consumeApproval()`, nothing stops the send.
 
 ## Quick start (5 minutes)
 

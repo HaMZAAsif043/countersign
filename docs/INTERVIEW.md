@@ -12,7 +12,7 @@ Not: get them to say Countersign is nice. Compliments are not data; past behavio
 
 ## 2. Questions (past behaviour only, don't show anything yet)
 
-Ask, then stay quiet. Write down their exact words.
+Ask, then stay quiet. Write down their exact words **in your own private notes, never in this repo**.
 
 1. Which of your agents or automations need a person to approve something before it happens?
    *(Count them. One or several?)*
@@ -49,4 +49,6 @@ Ask, then stay quiet. Write down their exact words.
 - Time to first approval with the quickstart: ___ min, stuck at:
 - Decision (go / stop) and why:
 
-Copy the answers into `MEMO.md`.
+**This repo is public.** Keep raw notes (names, quotes, incident details, company info) private.
+Commit only a redacted summary to `MEMO.md`: no names, no company, no quotes they haven't agreed to share,
+incidents described in general terms ("a refund reply waited 2 days").

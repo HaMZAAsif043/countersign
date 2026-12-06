@@ -22,6 +22,6 @@ A row marked **GAP** has no test yet and the behaviour is not guaranteed.
 | 15 | Superseding another workflow's / unknown / decided request | Refused (409) | `api` › refuses to supersede… |
 | 16 | Network blip or 5xx while waiting | Agent keeps waiting | `client` › keeps waiting through network errors and 5xx |
 | 17 | Agent restarts while waiting | Can resume by id | `client` › can resume waiting on an existing request by id |
-| 18 | Retry can't trigger the action twice | One approval allows exactly one send (`consumeApproval`) | `store` › consumes an approval exactly once; `client` › allows exactly one send per approval; `api` › consumes once… |
+| 18 | Retry can't trigger the action twice | An approval can be spent once (`consumeApproval`); a crash between spending and sending means request a new one (delivery is the workflow's job) | `store` › consumes an approval exactly once; `client` › allows exactly one send per approval; `api` › consumes once… |
 | 19 | Approval used long after it was given | Refused after 24 h by default (`maxAgeSeconds`) | `store` › refuses a stale approval |
 | 20 | First approval from a teammate in < 5 min via README | Yes | **Manual**: measure with a real developer (see MEMO.md) |
