@@ -1,0 +1,24 @@
+{
+  "name": "countersign",
+  "version": "1.0.0",
+  "description": "Open-source approval inbox for AI agents",
+  "scripts": {
+    "test": "vitest run",
+    "start": "tsx src/server.ts",
+    "demo": "tsx examples/support-reply-agent.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
