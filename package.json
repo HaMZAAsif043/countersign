@@ -5,7 +5,8 @@
   "scripts": {
     "test": "vitest run",
     "start": "tsx src/server.ts",
-    "demo": "tsx examples/support-reply-agent.ts"
+    "demo": "tsx examples/support-reply-agent.ts",
+    "typecheck": "tsc -p ."
   },
   "keywords": [],
   "author": "",
