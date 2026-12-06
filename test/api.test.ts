@@ -67,3 +67,21 @@ describe('supersede validation', () => {
     expect(store.list({ status: 'pending' })).toHaveLength(1);
   });
 });
+
+describe('consume endpoint', () => {
+  it('consumes once, checks the hash server-side, and hides other workflows', async () => {
+    const { app, store } = setup();
+    const r = store.create({ workflow: 'support', recipient: 'a@x', subject: '', body: 'b', expiresInSeconds: 600 });
+    store.decide(r.id, 'approved', 'Sara');
+    const url = `/api/requests/${r.id}/consume`;
+    const wrong = await app.request(url, { method: 'POST', headers: auth('wf-support'), body: JSON.stringify({ content_hash: 'x' }) });
+    expect(wrong.status).toBe(409);
+    const other = await app.request(url, { method: 'POST', headers: auth('wf-billing'), body: JSON.stringify({ content_hash: r.contentHash }) });
+    expect(other.status).toBe(404);
+    const ok = await app.request(url, { method: 'POST', headers: auth('wf-support'), body: JSON.stringify({ content_hash: r.contentHash }) });
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).consumed_at).toBeTruthy();
+    const again = await app.request(url, { method: 'POST', headers: auth('wf-support'), body: JSON.stringify({ content_hash: r.contentHash }) });
+    expect(again.status).toBe(409);
+  });
+});

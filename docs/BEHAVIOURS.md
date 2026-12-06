@@ -16,12 +16,12 @@ A row marked **GAP** has no test yet and the behaviour is not guaranteed.
 | 9 | Rejection | Workflow gets `approved:false`, reason recorded, `assertApproved` throws | `client` › reports a rejection; `inbox` › rejects with a reason |
 | 10 | Who and when recorded | `decided_by` = reviewer name, `decided_at` set | `inbox` › approves and records the reviewer |
 | 11 | Draft contains HTML/script | Shown escaped, never run | `inbox` › lists pending requests and escapes the draft |
-| 12 | Approve click from another site / hidden frame | Refused (CSRF check) / page can't be framed | `inbox` › forbids framing (CSRF rejection: **GAP**, verified manually only) |
+| 12 | Approve click from another site / hidden frame | Refused (CSRF check) / page can't be framed | `inbox` › forbids framing of inbox pages; `inbox` › refuses an approve click coming from another site |
 | 13 | Slack down or not configured | Request still created | `api` › still creates the request when notification fails; `slack` tests |
 | 14 | Recipient text tries Slack mentions/links | Escaped in Slack message | `slack` › escapes Slack control characters… |
 | 15 | Superseding another workflow's / unknown / decided request | Refused (409) | `api` › refuses to supersede… |
 | 16 | Network blip or 5xx while waiting | Agent keeps waiting | `client` › keeps waiting through network errors and 5xx |
 | 17 | Agent restarts while waiting | Can resume by id | `client` › can resume waiting on an existing request by id |
-| 18 | **Retry can't trigger the action twice** | One approval allows exactly one send | **GAP**: an approved decision can be reused by a retrying workflow |
-| 19 | Approval used long after it was given | Refused after a time limit | **GAP**: approvals currently never go stale |
+| 18 | Retry can't trigger the action twice | One approval allows exactly one send (`consumeApproval`) | `store` › consumes an approval exactly once; `client` › allows exactly one send per approval; `api` › consumes once… |
+| 19 | Approval used long after it was given | Refused after 24 h by default (`maxAgeSeconds`) | `store` › refuses a stale approval |
 | 20 | First approval from a teammate in < 5 min via README | Yes | **Manual**: measure with a real developer (see MEMO.md) |

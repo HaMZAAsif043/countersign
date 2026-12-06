@@ -80,3 +80,16 @@ describe('inbox hardening', () => {
     expect(res.headers.get('x-frame-options')).toBe('DENY');
   });
 });
+
+describe('cross-site protection', () => {
+  it('refuses an approve click coming from another site', async () => {
+    const { app, store, r } = make();
+    const res = await app.request(`/r/${r.id}/approve`, {
+      method: 'POST',
+      headers: { ...cookie, 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'https://evil.example' },
+      body: '',
+    });
+    expect(res.status).toBe(403);
+    expect(store.get(r.id)?.status).toBe('pending');
+  });
+});

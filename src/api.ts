@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { AppDeps } from './app.js';
-import { SupersedeError, type ApprovalRequest } from './store.js';
+import { SupersedeError, ConsumeError, type ApprovalRequest } from './store.js';
 
 const MAX_TEXT = 100_000;
 
@@ -16,8 +16,12 @@ function toJson(r: ApprovalRequest) {
     decided_at: r.decidedAt,
     reason: r.reason,
     supersedes: r.supersedes,
+    consumed_at: r.consumedAt,
   };
 }
+
+/** Default: an approval must be spent within 24 hours of the decision. */
+const DEFAULT_MAX_AGE = 24 * 3600;
 
 export function apiRoutes({ store, config, notify }: AppDeps) {
   const api = new Hono<{ Variables: { workflow: string } }>();
@@ -68,6 +72,25 @@ export function apiRoutes({ store, config, notify }: AppDeps) {
     if (!r || r.workflow !== c.get('workflow')) return c.json({ error: 'not found' }, 404);
     return c.json(toJson(r));
   });
+
+  api.post('/requests/:id/consume', async c => {
+    const existing = store.get(c.req.param('id'));
+    if (!existing || existing.workflow !== c.get('workflow')) return c.json({ error: 'not found' }, 404);
+    let input: Record<string, unknown> = {};
+    try { input = await c.req.json(); } catch { /* validated below */ }
+    const { content_hash, max_age = DEFAULT_MAX_AGE } = input;
+    if (typeof content_hash !== 'string' || typeof max_age !== 'number' || !(max_age > 0)) {
+      return c.json({ error: 'need content_hash (string), optional max_age seconds' }, 400);
+    }
+    try {
+      return c.json(toJson(store.consume(existing.id, c.get('workflow'), content_hash, max_age)));
+    } catch (err) {
+      if (err instanceof ConsumeError) return c.json({ error: err.message }, 409);
+      throw err;
+    }
+  });
+
+  api.all('*', c => c.json({ error: 'not found' }, 404));
 
   return api;
 }

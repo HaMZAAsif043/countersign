@@ -4,7 +4,7 @@
  *
  *   COUNTERSIGN_URL=http://localhost:8787 COUNTERSIGN_TOKEN=demo-support npm run demo
  */
-import { requestApproval, assertApproved, NotApprovedError, type Draft } from '../src/client.js';
+import { requestApproval, consumeApproval, NotApprovedError, type Draft } from '../src/client.js';
 
 const baseUrl = process.env.COUNTERSIGN_URL ?? 'http://localhost:8787';
 const token = process.env.COUNTERSIGN_TOKEN ?? 'demo-support';
@@ -48,7 +48,8 @@ const decision = await requestApproval({
 });
 
 try {
-  assertApproved(decision, draft); // the workflow enforces the decision, right before sending
+  // The workflow enforces the decision: spend the approval right before sending (works once).
+  await consumeApproval({ baseUrl, token, decision, draft });
   console.log(`Approved by ${decision.decidedBy} at ${decision.decidedAt}`);
   await send(draft);
 } catch (err) {

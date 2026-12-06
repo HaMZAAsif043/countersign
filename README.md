@@ -14,7 +14,7 @@ unchanged draft that was approved.
 - **Who and when are recorded** for every decision. Requests nobody answers **expire automatically**.
 
 **Countersign records decisions. Your workflow enforces them.** It does not intercept or block outgoing
-email or API calls. Call `assertApproved()` right before you send. If you skip that check, nothing stops the send.
+email or API calls. Call `consumeApproval()` right before you send: it checks the exact draft and spends the approval, so one approval allows exactly one send (a retry or a crash-and-rerun can't send twice). If you skip that call, nothing stops the send.
 
 ## Quick start (5 minutes)
 
@@ -40,12 +40,13 @@ On Windows PowerShell, set variables first: `$env:WORKFLOW_TOKENS="support:demo-
 ## Use it from your agent
 
 ```ts
-import { requestApproval, assertApproved } from './src/client.js';
+import { requestApproval, consumeApproval } from './src/client.js';
 
 const draft = { recipient: 'ana@example.com', subject: 'Re: refund', body: 'Hi Ana, ...' };
 const decision = await requestApproval({ baseUrl: 'http://localhost:8787', token: 'demo-support', draft });
 
-assertApproved(decision, draft); // throws unless this exact draft was approved
+await consumeApproval({ baseUrl: 'http://localhost:8787', token: 'demo-support', decision, draft });
+// ^ throws unless this exact draft was approved, not yet used, and approved within the last 24 hours (maxAgeSeconds)
 await sendEmail(draft);
 ```
 
@@ -75,6 +76,9 @@ returns `201 { id, status, content_hash, expires_at, ... }`
 
 `GET /api/requests/:id`: returns `{ id, status, content_hash, decided_by, decided_at, reason, ... }`
 (a workflow can only read its own requests)
+
+`POST /api/requests/:id/consume`: `{ content_hash, max_age? (seconds, default 86400) }`
+spends an approval on one send. `200` the first time; `409` if already used, not approved, stale or the hash differs.
 
 Statuses: `pending`, `approved`, `rejected`, `expired`, `superseded`.
 

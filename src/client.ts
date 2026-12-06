@@ -121,3 +121,33 @@ export function assertApproved(decision: Decision, draftAboutToSend: Draft): voi
     throw new NotApprovedError('Draft changed after approval: request a new approval');
   }
 }
+
+export type ConsumeOptions = {
+  baseUrl: string;
+  token: string;
+  decision: Decision;
+  draft: Draft;
+  /** Refuse approvals older than this many seconds. Server default: 24 hours. */
+  maxAgeSeconds?: number;
+  fetchFn?: FetchFn;
+};
+
+/**
+ * Call right before sending. Checks this exact draft was approved, then spends the approval on the
+ * server so it can be used for exactly one send. Throws NotApprovedError if it was already used,
+ * is too old, or doesn't match. Send only after this resolves.
+ */
+export async function consumeApproval(opts: ConsumeOptions): Promise<void> {
+  assertApproved(opts.decision, opts.draft);
+  const base = opts.baseUrl.replace(/\/$/, '');
+  try {
+    await call(opts.fetchFn ?? fetch, `${base}/api/requests/${encodeURIComponent(opts.decision.id)}/consume`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${opts.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content_hash: contentHash(opts.draft), max_age: opts.maxAgeSeconds }),
+    });
+  } catch (err) {
+    if (err instanceof HttpError && (err.status === 409 || err.status === 404)) throw new NotApprovedError(err.message);
+    throw err;
+  }
+}

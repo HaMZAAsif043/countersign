@@ -84,7 +84,7 @@ ${pending.map(listItem).join('') || '<p class="empty">Nothing waiting. New reque
       ? `<div class="actions"><form method="post" action="/r/${e(r.id)}/approve"><button class="approve">Approve exactly this</button></form>
 <form method="post" action="/r/${e(r.id)}/reject"><input name="reason" placeholder="Reason (optional)" aria-label="Reason for rejecting">
 <button class="reject">Reject</button></form></div>`
-      : `<p>${pill(r)} ${r.decidedBy ? `by <strong>${e(r.decidedBy)}</strong> at ${e(r.decidedAt!)}` : ''}${r.reason ? ` · Reason: ${e(r.reason)}` : ''}</p>`;
+      : `<p>${pill(r)} ${r.decidedBy ? `by <strong>${e(r.decidedBy)}</strong> at ${e(r.decidedAt!)}` : ''}${r.reason ? ` · Reason: ${e(r.reason)}` : ''}${r.consumedAt ? ` · Sent at ${e(r.consumedAt)}` : ''}</p>`;
     return c.html(page('Request', `<h1>${e(r.subject || 'Message for approval')}</h1>
 <dl><dt>Workflow</dt><dd>${e(r.workflow)}</dd><dt>To</dt><dd>${e(r.recipient)}</dd><dt>Status</dt><dd>${pill(r)}</dd>
 <dt>Expires</dt><dd>${e(r.expiresAt)}</dd><dt>Content hash</dt><dd><code>${e(r.contentHash.slice(0, 12))}</code></dd>

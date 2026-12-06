@@ -18,6 +18,8 @@ export type ApprovalRequest = {
   decidedAt: string | null;
   reason: string | null;
   supersedes: string | null;
+  /** When the workflow spent this approval on a send. An approval can be spent once. */
+  consumedAt: string | null;
 };
 
 export type CreateInput = {
@@ -36,12 +38,13 @@ export class ConflictError extends Error {
 }
 
 export class SupersedeError extends Error {}
+export class ConsumeError extends Error {}
 
-export type Store =ReturnType<typeof createStore>;
+export type Store = ReturnType<typeof createStore>;
 
 const COLS = `id, workflow, recipient, subject, body, content_hash AS contentHash, status,
   created_at AS createdAt, expires_at AS expiresAt, decided_by AS decidedBy,
-  decided_at AS decidedAt, reason, supersedes`;
+  decided_at AS decidedAt, reason, supersedes, consumed_at AS consumedAt`;
 
 export function createStore(path: string, now: () => Date = () => new Date()) {
   const db = new DatabaseSync(path);
@@ -50,6 +53,8 @@ export function createStore(path: string, now: () => Date = () => new Date()) {
     body TEXT NOT NULL, content_hash TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL, decided_by TEXT, decided_at TEXT, reason TEXT, supersedes TEXT,
     seq INTEGER NOT NULL)`);
+  const cols = db.prepare('PRAGMA table_info(requests)').all() as { name: string }[];
+  if (!cols.some(c => c.name === 'consumed_at')) db.exec('ALTER TABLE requests ADD COLUMN consumed_at TEXT');
 
   let seq = (db.prepare('SELECT COALESCE(MAX(seq), 0) AS m FROM requests').get() as { m: number }).m;
   const row = (r: unknown) => (r ? ({ ...(r as object) } as ApprovalRequest) : null);
@@ -113,5 +118,23 @@ export function createStore(path: string, now: () => Date = () => new Date()) {
     return get(id)!;
   }
 
-  return { create, get, list, decide, expireOverdue };
+  /**
+   * Spends an approval on one send. Succeeds once, only for the owning workflow, only for the
+   * approved content hash, and only within maxAgeSeconds of the decision.
+   */
+  function consume(id: string, workflow: string, hash: string, maxAgeSeconds: number): ApprovalRequest {
+    const r = get(id);
+    if (!r || r.workflow !== workflow) throw new ConsumeError('Request not found');
+    if (r.status !== 'approved') throw new ConsumeError(`Not approved (${r.status})`);
+    if (r.contentHash !== hash) throw new ConsumeError('Content does not match what was approved');
+    if (r.consumedAt) throw new ConsumeError(`Approval already used at ${r.consumedAt}`);
+    const ageMs = now().getTime() - new Date(r.decidedAt!).getTime();
+    if (ageMs > maxAgeSeconds * 1000) throw new ConsumeError('Approval is too old (stale): request a new one');
+    const res = db.prepare(`UPDATE requests SET consumed_at = ? WHERE id = ? AND status = 'approved' AND consumed_at IS NULL`)
+      .run(now().toISOString(), id);
+    if (Number(res.changes) !== 1) throw new ConsumeError('Approval already used');
+    return get(id)!;
+  }
+
+  return { create, get, list, decide, expireOverdue, consume };
 }

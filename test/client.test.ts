@@ -78,3 +78,22 @@ describe('client resilience', () => {
     expect(d.id).toBe(r.id);
   });
 });
+
+describe('consumeApproval', () => {
+  it('allows exactly one send per approval', async () => {
+    const { consumeApproval } = await import('../src/client.js');
+    decideWhenCreated('approved');
+    const d = await requestApproval({ baseUrl, token: 'wf-support', draft, pollMs: 20 });
+    await expect(consumeApproval({ baseUrl, token: 'wf-support', decision: d, draft })).resolves.toBeUndefined();
+    await expect(consumeApproval({ baseUrl, token: 'wf-support', decision: d, draft })).rejects.toThrow(NotApprovedError);
+  });
+
+  it('refuses an edited draft before calling the server', async () => {
+    const { consumeApproval } = await import('../src/client.js');
+    decideWhenCreated('approved');
+    const d = await requestApproval({ baseUrl, token: 'wf-support', draft, pollMs: 20 });
+    await expect(consumeApproval({ baseUrl, token: 'wf-support', decision: d, draft: { ...draft, body: 'changed' } }))
+      .rejects.toThrow(NotApprovedError);
+    await expect(consumeApproval({ baseUrl, token: 'wf-support', decision: d, draft })).resolves.toBeUndefined();
+  });
+});
